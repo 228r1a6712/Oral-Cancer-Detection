@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Results — Oral Cancer Detection</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{background:#0e1117;color:#e0e0e0;font-family:'Segoe UI',sans-serif;min-height:100vh;padding:36px 20px}
+        .wrap{max-width:860px;margin:0 auto}
+        .back-btn{display:inline-flex;align-items:center;gap:8px;background:#2b2f3d;border:1px solid #4a5060;color:#ccc;padding:9px 18px;border-radius:8px;font-size:.9rem;text-decoration:none;margin-bottom:26px}
+        .back-btn:hover{background:#3a3f50}
+        h1{font-size:1.8rem;font-weight:700;color:#fff;margin-bottom:22px}
+        .prev-box{text-align:center;margin:0 0 20px}
+        .prev-box img{max-height:300px;max-width:100%;border-radius:8px;object-fit:contain}
+        .prev-box figcaption{color:#777;font-size:.82rem;margin-top:8px}
+        .card{border-radius:8px;padding:14px 18px;margin:12px 0;font-size:.93rem;line-height:1.55}
+        .c-stage {background:#1a3d2b;border-left:3px solid #2e8050}
+        .c-action{background:#172435;border-left:3px solid #2a5d8a}
+        .c-diet  {background:#262b14;border-left:3px solid #697a20}
+        .card strong{color:#fff}
+        .gauge-wrap{text-align:center;margin:28px 0 10px}
+        canvas{max-width:100%}
+        .s-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}
+        .s-card{border-radius:8px;padding:18px 10px;text-align:center}
+        .s-card .sn{font-size:.77rem;color:rgba(255,255,255,.75);margin-bottom:10px;line-height:1.35}
+        .s-card .sv{font-size:1.45rem;font-weight:700;color:#fff}
+        .s-card.active{outline:2px solid #fff}
+        .n-card {background:#1c5c33}
+        .p1-card{background:#7a5c00}
+        .p2-card{background:#7a4010}
+        .ca-card{background:#6e1818}
+        @media(max-width:560px){.s-grid{grid-template-columns:repeat(2,1fr)}h1{font-size:1.4rem}}
+    </style>
+</head>
+
+<body>
+<div class="wrap">
+
+    <a href="/" class="back-btn">&#8592; Analyse Another Image</a>
+    <h1>&#128300; Detection Results</h1>
+
+    <figure class="prev-box">
+        <img src="{{ prediction.image_path }}" alt="Uploaded Image">
+        <figcaption>Uploaded Image</figcaption>
+    </figure>
+
+    <div class="card c-stage">&#129514; <strong>Stage:</strong> {{ prediction.stage }}</div>
+    <div class="card c-action">&#128138; <strong>Recommended Action:</strong> {{ prediction.action }}</div>
+    <div class="card c-diet">&#129367; <strong>Dietary Advice:</strong> {{ prediction.diet }}</div>
+
+    <div class="gauge-wrap">
+        <canvas id="gc" width="420" height="220"></canvas>
+    </div>
+
+    <h3 style="font-size:1rem;margin:6px 0 14px;color:#ccc">Confidence per Stage</h3>
+    <div class="s-grid">
+        <div class="s-card n-card {% if prediction.stage_idx == 0 %}active{% endif %}">
+            <div class="sn">Normal</div>
+            <div class="sv">{{ prediction.confidences[0] }}%</div>
+        </div>
+        <div class="s-card p1-card {% if prediction.stage_idx == 1 %}active{% endif %}">
+            <div class="sn">Pre-Cancerous Stage I</div>
+            <div class="sv">{{ prediction.confidences[1] }}%</div>
+        </div>
+        <div class="s-card p2-card {% if prediction.stage_idx == 2 %}active{% endif %}">
+            <div class="sn">Pre-Cancerous Stage II</div>
+            <div class="sv">{{ prediction.confidences[2] }}%</div>
+        </div>
+        <div class="s-card ca-card {% if prediction.stage_idx == 3 %}active{% endif %}">
+            <div class="sn">Cancerous Stage</div>
+            <div class="sv">{{ prediction.confidences[3] }}%</div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const c = document.getElementById('gc'), ctx = c.getContext('2d');
+            const W = c.width, H = c.height, cx = W / 2, cy = H - 18, R = 148, lw = 30;
+            const val = Number("{{ prediction.risk_pct }}");
+
+            // Coloured arc segments
+            [[0, 25, '#1f6e3a'], [25, 50, '#b89200'], [50, 75, '#b56920'], [75, 100, '#7a1515']].forEach(([s, e, col]) => {
+                ctx.beginPath();
+                ctx.arc(cx, cy, R, Math.PI + (s / 100) * Math.PI, Math.PI + (e / 100) * Math.PI, false);
+                ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'butt'; ctx.stroke();
+            });
+
+            // Tick labels
+            [0, 20, 40, 60, 80, 100].forEach(v => {
+                const a = Math.PI + (v / 100) * Math.PI;
+                ctx.fillStyle = '#bbb'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+                ctx.fillText(v, cx + (R + 26) * Math.cos(a), cy + (R + 26) * Math.sin(a) + 4);
+            });
+
+            // Needle
+            const na = Math.PI + (val / 100) * Math.PI;
+            ctx.beginPath(); ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + (R - 8) * Math.cos(na), cy + (R - 8) * Math.sin(na));
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.stroke();
+            ctx.beginPath(); ctx.arc(cx, cy, 6, 0, 2 * Math.PI); ctx.fillStyle = '#fff'; ctx.fill();
+
+            // Centre percentage
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(val + '%', cx, cy - 46);
+
+            // Title
+            ctx.fillStyle = '#bbb'; ctx.font = '14px sans-serif';
+            ctx.fillText('Overall Cancer Risk Level', cx, 18);
+        })();
+    </script>
+
+</div>
+</body>
+</html>
+
